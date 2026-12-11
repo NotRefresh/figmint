@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>LEGO sets</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  /* A shared Figmint gift list. Everything it shows travels in the link itself (after the #), so nothing is stored on a server. */
+  :root { --bg: #0b0c10; --card: #14161c; --line: #23272f; --ink: #eef0f5; --muted: #8b93a4; --gold: #f7b816; --img: #fff; color-scheme: dark; }
+  @media (prefers-color-scheme: light) { :root { --bg: #f5f6f8; --card: #fff; --line: #e3e6eb; --ink: #14161c; --muted: #636b7a; --gold: #c98a00; color-scheme: light; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .search { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 16px; margin: 0 0 6px; }
+  .hint { color: var(--muted); font-size: 13.5px; margin: 0 0 18px; min-height: 1.2em; }
+  .hint b { color: var(--gold); }
+  h2 { font-size: 18px; margin: 26px 0 10px; display: flex; gap: 8px; align-items: baseline; }
+  h2 small { color: var(--muted); font-weight: 600; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .s { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .s img { width: 100%; aspect-ratio: 4/3; object-fit: contain; background: var(--img); border-radius: 10px; }
+  .s .n { font-weight: 650; font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .s .no { font: 12.5px ui-monospace, Menlo, monospace; color: var(--muted); }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 34px; text-align: center; }
+  footer b { color: var(--gold); }
+</style>
+</head>
+<body>
+<main id="app"><p class="empty">Opening the list…</p></main>
+<script>
+(async () => {
+  const app = document.getElementById('app');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const h = location.hash.slice(1);
+  let d = null;
+  try {
+    const kind = h[0], b64 = h.slice(1).replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b64 + '==='.slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+    const raw = kind === 'z' ? new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) : bytes;
+    d = JSON.parse(new TextDecoder().decode(raw));
+  } catch (e) { d = null; }
+  if (!d || !Array.isArray(d.o)) { app.innerHTML = '<p class="empty">This link looks incomplete. Ask for it to be sent again.</p>'; return; }
+  const who = (d.n || '').trim(), title = who ? `${who}'s LEGO sets` : 'LEGO sets';
+  document.title = title;
+  const img = s => `https://cdn.rebrickable.com/media/sets/${encodeURIComponent(String(s).toLowerCase())}.jpg`;
+  const card = ([s, n]) => `<div class="s" data-q="${esc((s + ' ' + n).toLowerCase())}"><img loading="lazy" src="${img(s)}" alt="" onerror="this.style.visibility='hidden'"><span class="n">${esc(n)}</span><span class="no">${esc(s.replace(/-1$/, ''))}</span></div>`;
+  app.innerHTML = `<h1>${esc(title)}</h1><p class="sub">${d.o.length ? `${d.o.length} set${d.o.length === 1 ? '' : 's'} owned` : ''}${d.o.length && d.w?.length ? ' · ' : ''}${d.w?.length ? `${d.w.length} on the wishlist` : ''}</p>
+    <input class="search" id="q" type="search" placeholder="Thinking of a set? Check it here (name or number)" autocomplete="off">
+    <p class="hint" id="hint"></p>
+    ${d.o.length ? `<h2>Already have <small>${d.o.length}</small></h2><div class="grid" id="own">${d.o.map(card).join('')}</div>` : ''}
+    ${d.w?.length ? `<h2>Would love <small>${d.w.length}</small></h2><div class="grid" id="want">${d.w.map(card).join('')}</div>` : ''}
+    <footer>Made with <b>Figmint</b></footer>`;
+  const q = document.getElementById('q'), hint = document.getElementById('hint');
+  q.oninput = () => {
+    const t = q.value.trim().toLowerCase(); let own = 0, want = 0;
+    for (const el of app.querySelectorAll('.s')) { const hit = !t || el.dataset.q.includes(t); el.style.display = hit ? '' : 'none';
+      if (t && hit) el.closest('#own') ? own++ : want++; }
+    hint.innerHTML = !t ? '' : own ? `<b>Already has it.</b> ${own} match${own === 1 ? '' : 'es'} in the sets ${who ? esc(who) + ' owns' : 'owned'}.` : want ? `Not owned yet, and it's on the wishlist.` : 'Not in this list.';
+  };
+})();
+</script>
+</body>
+</html>
